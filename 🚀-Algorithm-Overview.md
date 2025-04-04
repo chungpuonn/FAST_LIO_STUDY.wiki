@@ -21,7 +21,7 @@ FastLIO2 (Fast LiDAR-Inertial Odometry v2) is a **tightly-coupled LiDAR-IMU SLAM
 This tightly-coupled pipeline allows FastLIO2 to accurately track motion even in **fast, aggressive trajectories or in feature-sparse environments**, where pure LiDAR odometry might struggle ([[FAST-LIO2: Fast Direct LiDAR-inertial Odometry | Jiarong Lin](https://ziv-lin.github.io/project/proj_fastlio/#:~:text=FAST,package%20address%20many%20key%20issues)](https://ziv-lin.github.io/project/proj_fastlio/#:~:text=FAST,package%20address%20many%20key%20issues)). Below, we break down each module of this pipeline in detail, with annotated C++ code excerpts from the FastLIO2 GitHub repository to illustrate their roles.
   
 
-
+<br><br><br><br>
 ***
 
 ## IMU Preintegration and Point Cloud Undistortion
@@ -60,6 +60,8 @@ Eigen::Vector3d p_un = R_delta.inverse() * p_local - R_delta.inverse() * T_delta
 After processing, `feats_undistort` holds the **undistorted LiDAR cloud** in the *LiDAR’s own frame* at the reference time (e.g., end of scan). The IMU propagation also updates the filter state mean and covariance, which serve as a prior for the subsequent scan matching.
 
 **Tip – Debugging IMU Integration:** It’s helpful to verify the IMU propagation alone first. For example, if the device is static, check that the integrated orientation settles such that the gravity (acceleration) is along -Z axis of the world frame. You can print the initial roll/pitch or acceleration bias estimates after `IMU_init` to ensure they make sense. If the IMU has significant bias, you should see the filter estimating non-zero biases over the first few frames. You can also publish the IMU-only orientation as a ROS `sensor_msgs/Imu` or TF to visualize that the orientation tracks movement correctly before even using the LiDAR data.
+
+***
 
 ## LiDAR Scan Matching (Scan-to-Map Alignment)
 
@@ -126,6 +128,8 @@ for (int i = 0; i < feats_down_size; ++i) {
 After this loop, we have a set of “correspondences”: each selected point has an associated plane (represented by the normal and distance). The total number of effective points is `effct_feat_num`. If this is below a minimum (say none found), the measurement update will be considered invalid (the code flags `ekfom_data.valid=false` and warns “No Effective Points!”) ([[github.com](https://github.com/hku-mars/FAST_LIO/raw/refs/heads/main/src/laserMapping.cpp#:~:text=normvec,Computation%20of%20Measuremnt%20Jacobian)](https://github.com/hku-mars/FAST_LIO/raw/refs/heads/main/src/laserMapping.cpp#:~:text=normvec,Computation%20of%20Measuremnt%20Jacobian)).
 
 **Debugging Scan Matching:** You can visualize the selected correspondences by publishing them as a separate point cloud. FastLIO2 has a (commented-out) publisher for “effected” points (look for a topic like `/cloud_effected`). Enabling that and viewing in RViz can show which points are being used for constraints – they should lie on nice surfaces. If you see very few or no points in this topic, the scan matching might be failing (perhaps the initial IMU guess is too poor or the environment lacks planar features at that moment). You can also print `effct_feat_num` and the average residual `res_mean_last` ([[github.com](https://github.com/hku-mars/FAST_LIO/raw/refs/heads/main/src/laserMapping.cpp#:~:text=normvec,Computation%20of%20Measuremnt%20Jacobian)](https://github.com/hku-mars/FAST_LIO/raw/refs/heads/main/src/laserMapping.cpp#:~:text=normvec,Computation%20of%20Measuremnt%20Jacobian)) to monitor convergence. In a well-converged state, residuals should be small (few centimeters or less, depending on noise).
+
+***
 
 ## Kalman Filter Update for State Estimation
 
@@ -202,6 +206,8 @@ Here `LASER_POINT_COV` is the measurement noise variance for each point (set to 
 - Monitor how many iterations the filter is using (the code likely outputs or could output if it reached max iterations or converged early). If it’s always hitting the max iterations, the initial guess might be poor or noise is high.
 - Print state components (position, orientation, velocity, biases) before and after update to see if they jump dramatically. Large jumps might indicate unstable correspondences or an incorrect measurement model.
 - Check the innovation residuals `total_residual` and `res_mean_last` ([[github.com](https://github.com/hku-mars/FAST_LIO/raw/refs/heads/main/src/laserMapping.cpp#:~:text=laserCloudOri,Computation%20of%20Measuremnt%20Jacobian)](https://github.com/hku-mars/FAST_LIO/raw/refs/heads/main/src/laserMapping.cpp#:~:text=laserCloudOri,Computation%20of%20Measuremnt%20Jacobian)). They should decrease after each iteration. FastLIO2 logs these values; a consistently high residual means many points aren’t fitting well – possibly mis-associations or moving objects in scan.
+
+***
 
 ## Map Update (Integration of New Points)
 
